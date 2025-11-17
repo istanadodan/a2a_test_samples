@@ -69,13 +69,13 @@ class A2AOrchestrator:
             response = await client.post(agent_url, json=payload)
             return response.json()
 
-    async def find_agent_by_capability(self, skill_name: str) -> str:
+    async def find_agent_by_capability(self, skill_name: str) -> tuple:
         """해당 기능을 수행할 수 있는 에이전트 찾기"""
         for name, card in self.agent_cards.items():
             for skill in card.skills:
                 if skill["name"] == skill_name:
-                    return name
-        return ""
+                    return name, skill_name
+        return ()
 
     async def intent_analyze(self, user_message: str) -> IntentResult:
         """의도 분석"""
@@ -139,7 +139,7 @@ class A2AOrchestrator:
             raise ValueError("입력을 이해할 수 없습니다. 다시 시도해 주세요")
 
         # 2. 에이전트 찾기
-        agent_name = await self.find_agent_by_capability(msg_anz_rst.skill)
+        agent_name, skill_name = await self.find_agent_by_capability(msg_anz_rst.skill)
         if not agent_name:
             raise ValueError(
                 f"'{msg_anz_rst.intent}' 기능을 수행할 수 있는 에이전트를 찾을 수 없습니다."
@@ -147,7 +147,7 @@ class A2AOrchestrator:
 
         # 3. 태스크 데이터 구성
         task_data = {
-            "type": agent_name,
+            "skill": skill_name,
             "parameter": msg_anz_rst.payload,
             "user": user_message,
         }

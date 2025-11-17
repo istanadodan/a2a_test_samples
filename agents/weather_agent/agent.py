@@ -60,7 +60,7 @@ class WeatherAgent(A2AAgent):
         self.mcp_initialized = True
         logger.info(f"mcp tools: \n{self.mcp_tools}")
 
-    def get_agent_card(self) -> AgentCard:
+    async def get_agent_card(self) -> AgentCard:
         return AgentCard(
             name=self.name,
             version=self.version,
@@ -68,12 +68,11 @@ class WeatherAgent(A2AAgent):
             url=f"http://localhost:{self.port}",
             skills=[
                 {
-                    "name": "get_weather",
-                    "description": "대상 도시의 현재 날씨 정보를 가져옵니다",
-                    "parameters": {
-                        "city": {"type": "string", "description": "도시 이름"}
-                    },
+                    "name": tool.name,
+                    "description": tool.description,
+                    "parameters": tool.args_schema,
                 }
+                for tool in await self.get_mcp_tools()
             ],
         )
 
@@ -113,6 +112,36 @@ class WeatherAgent(A2AAgent):
         ]
 
     async def process_task(self, message: Message) -> List[Message]:
+        """날씨 앱 MCP을 호출한다."""
+        # task_data = {
+        #     "skill": agent_name,
+        #     "parameter": msg_anz_rst.payload,
+        #     "user": user_message,
+        # }
+        import json
+
+        user_text = next((p.text for p in message.parts if p.kind == "text"), "") or ""
+        logger.info(f"input: {message}\nuser_text: {user_text}")
+        task_data = json.loads(user_text)
+
+        if self.mcp_initialized is False:
+            await self.initialize()
+
+        answer = await self.mcp_client.call_tool(
+            name=task_data["skill"], arguments=task_data["parameter"]
+        )
+
+        logger.info(f"mcp_answer: {answer}")
+
+        return [
+            Message(
+                role="agent",
+                parts=[Part(kind="text", text=str(answer))],
+                message_id=str(uuid.uuid4()),
+            )
+        ]
+
+    async def process_task2(self, message: Message) -> List[Message]:
         """날씨 앱 MCP을 호출한다."""
 
         """
@@ -154,8 +183,11 @@ class WeatherAgent(A2AAgent):
         # agent 호출
         agent = create_tool_calling_agent(llm=self.llm, tools=tools, prompt=template)
         agent_executor = AgentExecutor(agent=agent, tools=tools, verbose=True)
+        logger.info(f"agent_executor: {agent_executor.get_prompts()}")
 
-        answer = await agent_executor.ainvoke({"query": user_text})
+        answer = dict(output="맑음") or await agent_executor.ainvoke(
+            {"query": user_text}
+        )
         logger.info(f"answer: {answer}")
 
         return [

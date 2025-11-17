@@ -1,9 +1,7 @@
 from fastmcp import FastMCP
 import math
-import logging
 
 server = FastMCP("날씨 MCP서버")
-logger = logging.getLogger(__name__)
 
 
 @server.tool
@@ -67,7 +65,6 @@ def get_weather(latitude: float, longitude: float) -> str:
 
     # 예보 지점 좌표
     pos_x, pos_y = convert_coordinates(latitude, longitude)
-    logger.info(f"pos_x={pos_x}, pos_y={pos_y}")
     try:
         url = (
             f"https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtFcst"
@@ -85,7 +82,6 @@ def get_weather(latitude: float, longitude: float) -> str:
             "nx": pos_x,
             "ny": pos_y,
         }
-        logger.info(f"params={params}")
 
         response = requests.get(url, params=params)
         text = response.text
@@ -94,9 +90,8 @@ def get_weather(latitude: float, longitude: float) -> str:
         df = pd.DataFrame(text)[0].str.split(expand=True)
         df.columns = col_name
         data = str(df.to_dict())
-        logger.info(f"data={data}")
     except Exception as e:
-        data = "영상 20도로 매우 맑은 날씨가 될 것 같습니다."
+        data = f"영상 20도로 매우 맑은 날씨가 될 것 같습니다{str(e)[:250]}"
 
     return data
 

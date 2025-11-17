@@ -35,7 +35,7 @@ class A2AAgent(ABC):
 
         @self.app.get("/.well-known/agent.json")
         async def get_agent_card():
-            return self.get_agent_card().to_dict()
+            return (await self.get_agent_card()).to_dict()
 
         @self.app.post("/execute")
         async def handle_jsonrpc(request: Request):
@@ -65,7 +65,7 @@ class A2AAgent(ABC):
             return {"jsonrpc": "2.0", "id": request_id, "result": result}
 
     @abstractmethod
-    def get_agent_card(self) -> AgentCard:
+    async def get_agent_card(self) -> AgentCard:
         """에이전트 카드 반환"""
         pass
 
